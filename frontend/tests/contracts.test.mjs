@@ -217,3 +217,9 @@ test("with welcome emails on, a new user's password may be left empty: Core gene
   assert.match(crud, /data-testid="welcome-email-hint"/);
 });
 
+test("the Shell's reasons for refusing a new user are shown translated, not as codes", () => {
+  const crud = read("../src/CrudWorkspace.jsx");
+  assert.match(crud, /USER_EXISTS_SET_PASSWORD: "users\.existsSetPassword"/);
+  assert.match(crud, /PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL: "users\.passwordRequired"/);
+});
+

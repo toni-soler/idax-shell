@@ -16,6 +16,10 @@ management.endpoint.health.probes.enabled: true
 server.forward-headers-strategy: framework
 idax:
   shell:
+    welcome-email:
+      product-name: "${IDAX_WELCOME_PRODUCT_NAME:IDAX}"
+      accent-color: "${IDAX_WELCOME_ACCENT_COLOR:#0f766e}"
+      password-hint: "${IDAX_WELCOME_PASSWORD_HINT:Mi cuenta (el círculo con tu inicial) → Cambiar contraseña}"
     bootstrap-token-file: ${BOOTSTRAP_TOKEN_FILE:/run/secrets/bootstrap_token}
     extension-manifest: ${EXTENSION_MANIFEST:classpath:extensions.json}
     local-demo:

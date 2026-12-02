@@ -24,8 +24,9 @@ class AdministrationRoleTemplatesTest {
   final RolePermissionService roles = mock(RolePermissionService.class);
   final RoleTemplateService templates = mock(RoleTemplateService.class);
   final es.idynamicsax.idax.config.IdaxMailProperties mail = new es.idynamicsax.idax.config.IdaxMailProperties();
+  final es.idynamicsax.idax.repository.AppUserRepository appUsers = mock(es.idynamicsax.idax.repository.AppUserRepository.class);
   final AdministrationController controller = new AdministrationController(users, roles, mock(UserPreferencesService.class),
-      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates, mail);
+      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates, mail, appUsers);
 
   @Test void aNewMemberJoinsWithTheDefaultTemplateRoles() {
     UUID userId = UUID.randomUUID();
@@ -87,5 +88,20 @@ class AdministrationRoleTemplatesTest {
     when(users.create(tenant, blank)).thenReturn(created);
     assertSame(created, controller.createUser(tenant, blank));
     assertEquals(true, controller.welcomeEmail(tenant).get("enabled"));
+  }
+
+  @Test void addingBackAnExistingUserWithAnEmptyPasswordIsRefusedBecauseNoEmailWouldTellIt() {
+    mail.setEnabled(true);
+    var blank = new TenantUserRequest("cam@x", "cam@x", "Cam", "local", "", "user", true, false);
+    when(appUsers.existsByExternalSubject("local:cam@x")).thenReturn(true);
+    var refused = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> controller.createUser(tenant, blank));
+    assertEquals("USER_EXISTS_SET_PASSWORD", refused.getReason());
+    assertEquals(409, refused.getStatusCode().value());
+    verify(users, never()).create(tenant, blank);
+
+    var withPassword = new TenantUserRequest("cam@x", "cam@x", "Cam", "local", "a chosen password", "user", true, false);
+    var created = new TenantUserResponse(UUID.randomUUID(), "cam@x", "cam@x", "Cam", "local", "user", true, false);
+    when(users.create(tenant, withPassword)).thenReturn(created);
+    assertSame(created, controller.createUser(tenant, withPassword));
   }
 }

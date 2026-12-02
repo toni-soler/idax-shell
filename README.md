@@ -17,7 +17,11 @@ legacy integration or generator source.
   who you are (wrong attempts count towards the sign-in lockout), at least 10 characters, LOCAL accounts only;
 - welcome email with a temporary password when an administrator creates a LOCAL user: Core's own mail delivery,
   off unless `IDAX_MAIL_ENABLED=true` and `SPRING_MAIL_HOST`/`SPRING_MAIL_USERNAME`/`SPRING_MAIL_PASSWORD` are set
-  (`IDAX_MAIL_FROM`, `IDAX_MAIL_FROM_NAME`, `IDAX_MAIL_FRONTEND_URL` for the sign-in link);
+  (`IDAX_MAIL_FROM`, `IDAX_MAIL_FROM_NAME`, `IDAX_MAIL_FRONTEND_URL` for the sign-in link). The message is the
+  Shell's: `IDAX_WELCOME_PRODUCT_NAME` (subject and heading), `IDAX_WELCOME_ACCENT_COLOR` (#hex) and
+  `IDAX_WELCOME_PASSWORD_HINT` (where the person changes the temporary password) present the product it signs into.
+  The email is only sent when the account is new: removing a user ends their membership but keeps the account and its
+  password, so adding them back with an empty password is refused (`USER_EXISTS_SET_PASSWORD`);
 - [module role templates](docs/MODULE_ROLE_TEMPLATES.md): an extension declares the roles it
   needs; the Shell keeps them in every workspace and new members join with the default ones;
 - a production-oriented Compose topology for PostgreSQL, Core, Shell, Ledger,
