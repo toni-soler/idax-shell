@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { shellApi } from "./api.js";
+import MfaKey from "./MfaKey.jsx";
 
-const groupSecret = (secret) => (secret || "").replace(/(.{4})/g, "$1 ").trim();
 
 const ERROR_KEYS = {
   INVALID_TOTP: "mfa.invalidCode",
@@ -57,8 +57,7 @@ export default function AccountSecurity({ t }) {
       <button disabled={!saved} data-testid="account-mfa-done">{t("account.done")}</button>
     </form> : setup ? <form onSubmit={activate} data-testid="account-mfa-setup">
       <p>{t("mfa.setupHelp")}</p>
-      <div className="mfa-key"><span>{t("mfa.setupKey")}</span><code data-testid="account-mfa-secret">{groupSecret(setup.secret)}</code>
-        <a href={setup.otpauthUri}>{t("mfa.setupOpenApp")}</a></div>
+      <MfaKey t={t} setup={setup} testid="account-mfa" />
       <label>{t("mfa.setupCode")}<input value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" inputMode="numeric" maxLength={8} data-testid="account-mfa-code" /></label>
       <div className="dialog-actions"><button type="button" className="secondary" onClick={() => setSetup(null)}>{t("account.cancel")}</button>
         <button disabled={busy} data-testid="account-mfa-activate">{t("account.activate")}</button></div>
