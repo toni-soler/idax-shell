@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import AccountPassword from "./AccountPassword.jsx";
 import AccountSecurity from "./AccountSecurity.jsx";
 import MfaKey from "./MfaKey.jsx";
 import { shellApi } from "./api.js";
@@ -144,6 +145,7 @@ function Workspace({ session, t, locale, setLocale, onLogout }) {
         {page === "modules" && <><p className="lead">{t("modules.lead")}</p><ModuleGrid modules={modules} t={t} /></>}
         {(page === "users" || page === "roles" || page === "alerts") && <CrudWorkspace kind={page} tenantId={tenant} session={session} t={t} draft={page === "alerts" ? alertDraft : null} onNavigate={(target, draft) => { setAlertDraft(draft || null); navigate(`/${target}`); }} />}
         {page === "tenants" && session.user?.superuser && <TenantAdmin t={t} />}
+        {page === "account" && !session.demo && <AccountPassword t={t} />}
         {page === "account" && !session.demo && <AccountSecurity t={t} />}
       </section>
     </div>

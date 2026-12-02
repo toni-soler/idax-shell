@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import es.idynamicsax.idax.alerts.SavedFilterAlertRunnerService;
 import es.idynamicsax.idax.alerts.SavedFilterAlertService;
+import es.idynamicsax.idax.config.IdaxMailProperties;
 import es.idynamicsax.idax.domain.UserSavedFilter;
 import es.idynamicsax.idax.domain.UserSavedFilterPreference;
 import es.idynamicsax.idax.security.CurrentUser;
@@ -45,12 +46,13 @@ public class AdministrationController {
   private final SavedFilterAlertRunnerService alertRunner;
   private final ObjectMapper mapper;
   private final RoleTemplateService templates;
+  private final IdaxMailProperties mail;
 
   public AdministrationController(TenantUserService users, RolePermissionService roles,
       UserPreferencesService preferences, SavedFilterAlertService alerts,
-      SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates) {
+      SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates, IdaxMailProperties mail) {
     this.users = users; this.roles = roles; this.preferences = preferences;
-    this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates;
+    this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates; this.mail = mail;
   }
 
   @GetMapping("/users")
@@ -61,12 +63,22 @@ public class AdministrationController {
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.create')")
   @Transactional
   public TenantUserResponse createUser(@PathVariable UUID tenantId, @RequestBody TenantUserRequest request) {
+    // With no password the Core generates a temporary one and only the welcome email tells it: without that email
+    // nobody would ever know it, so an empty password is refused unless welcome emails are on.
+    boolean local = request.authProvider() == null || "local".equalsIgnoreCase(request.authProvider());
+    if (local && (request.password() == null || request.password().isBlank()) && !mail.isEnabled())
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL");
     TenantUserResponse created = users.create(tenantId, request);
     // A new member joins with the roles the installed modules declare as default (RoleTemplateService),
     // in the same transaction: never a member who exists without them.
     templates.assignDefaults(tenantId, created.userId());
     return created;
   }
+
+  /** Whether creating a LOCAL user sends the welcome email (then the password may be left empty to generate one). */
+  @GetMapping("/users/welcome-email")
+  @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.create')")
+  public Map<String, Boolean> welcomeEmail(@PathVariable UUID tenantId) { return Map.of("enabled", mail.isEnabled()); }
 
   @PutMapping("/users/{userId}")
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.update')")
