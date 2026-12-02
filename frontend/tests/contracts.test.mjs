@@ -177,3 +177,13 @@ test("two-step setup shows a QR drawn in the browser, with the key in text as a 
   assert.match(app, /<MfaKey t=\{t\} setup=\{setup\} testid="mfa-setup" \/>/);
   assert.match(account, /<MfaKey t=\{t\} setup=\{setup\} testid="account-mfa" \/>/);
 });
+
+// Skipped when the tests run inside an image build that copies only frontend/ (the Dockerfile is not there).
+const dockerfileHere = fs.existsSync(new URL("../../Dockerfile", import.meta.url));
+test("the image ships the brand assets from where vite's publicDir points", { skip: !dockerfileHere }, () => {
+  const vite = read("../vite.config.js");
+  const dockerfile = read("../../Dockerfile");
+  assert.match(vite, /publicDir: "\.\.\/brand\/idax"/);
+  // WORKDIR is /src/frontend, so ../brand/idax is /src/brand/idax; copying elsewhere ships an image without logos
+  assert.match(dockerfile, /^COPY brand\/idax \/src\/brand\/idax$/m);
+});
