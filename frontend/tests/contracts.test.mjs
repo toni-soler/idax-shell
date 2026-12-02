@@ -195,3 +195,17 @@ test("the sign-in page uses the logo drawn for a dark background, unfiltered", (
   assert.match(app, /<img src="\/logo-horizontal-sidebar\.svg" alt="IDAX" className="brand" \/>/);
   assert.doesNotMatch(css, /\.brand\{[^}]*filter:/);
 });
+
+test("My account lets anyone change their own password, for instance the temporary one the welcome email sent", () => {
+  const app = read("../src/App.jsx");
+  const api = read("../src/api.js");
+  const panel = read("../src/AccountPassword.jsx");
+  assert.match(api, /changePassword: \(currentPassword, newPassword\) => request\("\/api\/shell\/v1\/me\/password"/);
+  assert.match(app, /page === "account" && !session\.demo && <AccountPassword t=\{t\} \/>/);
+  assert.match(panel, /autoComplete="current-password"/);
+  assert.match(panel, /autoComplete="new-password"/);
+  assert.doesNotMatch(panel, /localStorage|sessionStorage/);
+  // cleared after every attempt, never kept
+  assert.match(panel, /setCurrent\(""\); setNext\(""\); setRepeat\(""\)/);
+});
+

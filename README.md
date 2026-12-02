@@ -13,6 +13,11 @@ legacy integration or generator source.
 - two-step sign-in (TOTP): required per workspace at sign-in, or turned on by anyone for their own account
   under **My account** (`/api/shell/v1/me/mfa`) - the only way for a platform superuser, whom the Core never
   forces; needs `IDAX_SECURITY_MFA_ENABLED=true` and `IDAX_SECURITY_ENCRYPTION_KEY`;
+- changing one's own password under **My account** (`/api/shell/v1/me/password`): the current password proves
+  who you are (wrong attempts count towards the sign-in lockout), at least 10 characters, LOCAL accounts only;
+- welcome email with a temporary password when an administrator creates a LOCAL user: Core's own mail delivery,
+  off unless `IDAX_MAIL_ENABLED=true` and `SPRING_MAIL_HOST`/`SPRING_MAIL_USERNAME`/`SPRING_MAIL_PASSWORD` are set
+  (`IDAX_MAIL_FROM`, `IDAX_MAIL_FROM_NAME`, `IDAX_MAIL_FRONTEND_URL` for the sign-in link);
 - [module role templates](docs/MODULE_ROLE_TEMPLATES.md): an extension declares the roles it
   needs; the Shell keeps them in every workspace and new members join with the default ones;
 - a production-oriented Compose topology for PostgreSQL, Core, Shell, Ledger,

@@ -52,6 +52,7 @@ export const shellApi = {
   logout: () => { sessionStorage.removeItem("idax.accessToken"); return Promise.resolve(); },
   tenants: () => request("/api/shell/v1/tenants"),
   // The signed-in person's own two-step sign-in (AccountSecurityController).
+  changePassword: (currentPassword, newPassword) => request("/api/shell/v1/me/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
   mfaStatus: () => request("/api/shell/v1/me/mfa"),
   mfaSetup: () => request("/api/shell/v1/me/mfa/setup", { method: "POST" }),
   mfaActivate: (code) => request("/api/shell/v1/me/mfa/activate", { method: "POST", body: JSON.stringify({ code }) }),
