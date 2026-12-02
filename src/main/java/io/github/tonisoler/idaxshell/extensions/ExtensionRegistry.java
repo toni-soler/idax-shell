@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /** Closed manifest routes, never a blanket public SPA/API wildcard. */
 @Component
 public class ExtensionRegistry {
-    private static final Set<String> RESERVED=Set.of("api","actuator","assets","extensions","generated","swagger-ui","v3","users","roles","alerts","modules","error");
+    private static final Set<String> RESERVED=Set.of("api","actuator","assets","extensions","generated","swagger-ui","v3","users","roles","alerts","modules","account","error");
     private final JsonNode manifest;
     private final List<String> routes;
     private final List<RoleTemplate> roleTemplates;

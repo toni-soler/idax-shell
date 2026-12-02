@@ -152,3 +152,17 @@ test("module role templates: new members start with the default roles, which are
   assert.match(crud, /disabled=\{Boolean\(row\.systemRole\) \|\| \(kind === "roles" && isTemplateRole\(row\)\)\}/);
   assert.match(crud, /row\.sourceType === "EXTENSION_TEMPLATE"/);
 });
+
+test("anyone, the platform superuser included, can turn on their own two-step sign-in from My account", () => {
+  const app = read("../src/App.jsx");
+  const api = read("../src/api.js");
+  const account = read("../src/AccountSecurity.jsx");
+  assert.match(api, /mfaStatus: \(\) => request\("\/api\/shell\/v1\/me\/mfa"\)/);
+  assert.match(api, /\/api\/shell\/v1\/me\/mfa\/activate/);
+  assert.match(api, /\/api\/shell\/v1\/me\/mfa\/disable/);
+  assert.match(app, /onClick=\{\(\) => navigate\("\/account"\)\} data-testid="nav-account"/);
+  assert.match(app, /page === "account" && !session\.demo && <AccountSecurity t=\{t\} \/>/);
+  // the setup key and the recovery codes live only in component state; turning it off asks for password + code
+  assert.doesNotMatch(account, /localStorage|sessionStorage/);
+  assert.match(account, /shellApi\.mfaDisable\(password, code\)/);
+});
