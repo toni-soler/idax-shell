@@ -166,3 +166,14 @@ test("anyone, the platform superuser included, can turn on their own two-step si
   assert.doesNotMatch(account, /localStorage|sessionStorage/);
   assert.match(account, /shellApi\.mfaDisable\(password, code\)/);
 });
+
+test("two-step setup shows a QR drawn in the browser, with the key in text as a fallback", () => {
+  const app = read("../src/App.jsx");
+  const account = read("../src/AccountSecurity.jsx");
+  const key = read("../src/MfaKey.jsx");
+  assert.match(key, /import \{ QRCodeSVG \} from "qrcode\.react"/);
+  assert.match(key, /<QRCodeSVG[^>]*value=\{setup\.otpauthUri\}/);
+  assert.match(key, /groupSecret\(setup\.secret\)/);
+  assert.match(app, /<MfaKey t=\{t\} setup=\{setup\} testid="mfa-setup" \/>/);
+  assert.match(account, /<MfaKey t=\{t\} setup=\{setup\} testid="account-mfa" \/>/);
+});

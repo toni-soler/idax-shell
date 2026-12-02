@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AccountSecurity from "./AccountSecurity.jsx";
+import MfaKey from "./MfaKey.jsx";
 import { shellApi } from "./api.js";
 import { localeNames, resolveLocale, translate } from "./i18n.js";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -36,7 +37,6 @@ function classifySecondStepError(exception) {
   return "login.networkError";
 }
 /** Groups the Base32 key in fours so it can be typed into an authenticator app. */
-const groupSecret = (secret) => (secret ?? "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 
 /**
  * Second sign-in step (MFA_REQUIRED / MFA_SETUP_REQUIRED). Codes, the setup key and the recovery
@@ -77,8 +77,7 @@ function SecondStep({ t, step, onEnter, onCancel }) {
   return <form onSubmit={submit} data-testid={forcedSetup ? "mfa-setup" : "mfa-challenge"}>
     <p className="kicker">{t("login.kicker")}</p><h2>{t(forcedSetup ? "mfa.setupTitle" : "mfa.title")}</h2>
     <p className="login-help">{t(forcedSetup ? "mfa.setupHelp" : "mfa.help")}</p>
-    {forcedSetup && setup && <div className="mfa-key"><span>{t("mfa.setupKey")}</span><code data-testid="mfa-setup-secret">{groupSecret(setup.secret)}</code>
-      <a href={setup.otpauthUri} data-testid="mfa-setup-link">{t("mfa.setupOpenApp")}</a></div>}
+    {forcedSetup && setup && <MfaKey t={t} setup={setup} testid="mfa-setup" />}
     <label>{t(forcedSetup ? "mfa.setupCode" : "mfa.code")}<input value={code} onChange={(e) => setCode(e.target.value)} required disabled={expired}
       autoComplete="one-time-code" inputMode={forcedSetup ? "numeric" : "text"} maxLength={32} data-testid="mfa-code" /></label>
     {!forcedSetup && <p className="login-help">{t("mfa.recoveryHint")}</p>}
