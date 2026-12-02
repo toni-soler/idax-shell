@@ -23,8 +23,9 @@ class AdministrationRoleTemplatesTest {
   final TenantUserService users = mock(TenantUserService.class);
   final RolePermissionService roles = mock(RolePermissionService.class);
   final RoleTemplateService templates = mock(RoleTemplateService.class);
+  final es.idynamicsax.idax.config.IdaxMailProperties mail = new es.idynamicsax.idax.config.IdaxMailProperties();
   final AdministrationController controller = new AdministrationController(users, roles, mock(UserPreferencesService.class),
-      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates);
+      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates, mail);
 
   @Test void aNewMemberJoinsWithTheDefaultTemplateRoles() {
     UUID userId = UUID.randomUUID();
@@ -72,5 +73,19 @@ class AdministrationRoleTemplatesTest {
     verify(templates).apply(tenant, false);
     controller.applyRoleTemplates(tenant, new AdministrationController.ApplyTemplatesRequest(true));
     verify(templates).apply(tenant, true);
+  }
+
+  @Test void anEmptyPasswordIsOnlyAcceptedWhenTheWelcomeEmailWillTellIt() {
+    var blank = new TenantUserRequest("eva@x", "eva@x", "Eva", "local", " ", "user", true, false);
+    var refused = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> controller.createUser(tenant, blank));
+    assertEquals("PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL", refused.getReason());
+    verify(users, never()).create(tenant, blank);
+    assertEquals(false, controller.welcomeEmail(tenant).get("enabled"));
+
+    mail.setEnabled(true);
+    var created = new TenantUserResponse(UUID.randomUUID(), "eva@x", "eva@x", "Eva", "local", "user", true, false);
+    when(users.create(tenant, blank)).thenReturn(created);
+    assertSame(created, controller.createUser(tenant, blank));
+    assertEquals(true, controller.welcomeEmail(tenant).get("enabled"));
   }
 }

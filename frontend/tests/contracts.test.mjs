@@ -209,3 +209,11 @@ test("My account lets anyone change their own password, for instance the tempora
   assert.match(panel, /setCurrent\(""\); setNext\(""\); setRepeat\(""\)/);
 });
 
+test("with welcome emails on, a new user's password may be left empty: Core generates it and the email tells it", () => {
+  const crud = read("../src/CrudWorkspace.jsx");
+  const api = read("../src/api.js");
+  assert.match(api, /welcomeEmail: \(tenantId\) => request\(`\/api\/shell\/v1\/tenants\/\$\{tenantId\}\/users\/welcome-email`\)/);
+  assert.match(crud, /required=\{field\.required \|\| \(field\.key === "password" && !isEditing && !welcomeEmail\)\}/);
+  assert.match(crud, /data-testid="welcome-email-hint"/);
+});
+
