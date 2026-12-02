@@ -6,6 +6,7 @@ import es.idynamicsax.idax.alerts.SavedFilterAlertRunnerService;
 import es.idynamicsax.idax.alerts.SavedFilterAlertService;
 import es.idynamicsax.idax.config.IdaxMailProperties;
 import es.idynamicsax.idax.domain.UserSavedFilter;
+import es.idynamicsax.idax.repository.AppUserRepository;
 import es.idynamicsax.idax.domain.UserSavedFilterPreference;
 import es.idynamicsax.idax.security.CurrentUser;
 import es.idynamicsax.idax.service.me.UserPreferencesService;
@@ -47,12 +48,14 @@ public class AdministrationController {
   private final ObjectMapper mapper;
   private final RoleTemplateService templates;
   private final IdaxMailProperties mail;
+  private final AppUserRepository appUsers;
 
   public AdministrationController(TenantUserService users, RolePermissionService roles,
       UserPreferencesService preferences, SavedFilterAlertService alerts,
-      SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates, IdaxMailProperties mail) {
+      SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates, IdaxMailProperties mail,
+      AppUserRepository appUsers) {
     this.users = users; this.roles = roles; this.preferences = preferences;
-    this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates; this.mail = mail;
+    this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates; this.mail = mail; this.appUsers = appUsers;
   }
 
   @GetMapping("/users")
@@ -68,11 +71,22 @@ public class AdministrationController {
     boolean local = request.authProvider() == null || "local".equalsIgnoreCase(request.authProvider());
     if (local && (request.password() == null || request.password().isBlank()) && !mail.isEnabled())
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL");
+    // Removing a user only ends their membership: the account and its password stay. Adding it again keeps that
+    // password and the Core sends no welcome email, so an empty password would leave the person with no way in.
+    if (local && (request.password() == null || request.password().isBlank()) && request.subject() != null
+        && appUsers.existsByExternalSubject(localSubject(request.subject())))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "USER_EXISTS_SET_PASSWORD");
     TenantUserResponse created = users.create(tenantId, request);
     // A new member joins with the roles the installed modules declare as default (RoleTemplateService),
     // in the same transaction: never a member who exists without them.
     templates.assignDefaults(tenantId, created.userId());
     return created;
+  }
+
+  /** The Core stores LOCAL users under "local:" + the subject it was given. */
+  static String localSubject(String subject) {
+    String trimmed = subject.trim();
+    return trimmed.startsWith("local:") ? trimmed : "local:" + trimmed;
   }
 
   /** Whether creating a LOCAL user sends the welcome email (then the password may be left empty to generate one). */
