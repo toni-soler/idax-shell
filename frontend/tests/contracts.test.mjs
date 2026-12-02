@@ -187,3 +187,11 @@ test("the image ships the brand assets from where vite's publicDir points", { sk
   // WORKDIR is /src/frontend, so ../brand/idax is /src/brand/idax; copying elsewhere ships an image without logos
   assert.match(dockerfile, /^COPY brand\/idax \/src\/brand\/idax$/m);
 });
+
+test("the sign-in page uses the logo drawn for a dark background, unfiltered", () => {
+  const app = read("../src/App.jsx");
+  const css = read("../src/styles.css");
+  // logo-horizontal.svg has dark text for light backgrounds; forcing it white with a CSS filter turned it into a blob
+  assert.match(app, /<img src="\/logo-horizontal-sidebar\.svg" alt="IDAX" className="brand" \/>/);
+  assert.doesNotMatch(css, /\.brand\{[^}]*filter:/);
+});

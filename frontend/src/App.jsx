@@ -102,7 +102,7 @@ function Login({ t, locale, setLocale, onEnter }) {
   };
   return <main className="login-page">
     <section className="login-story">
-      <img src="/logo-horizontal.svg" alt="IDAX" className="brand" />
+      <img src="/logo-horizontal-sidebar.svg" alt="IDAX" className="brand" />
       <p className="eyebrow">OPEN CORE / MODULAR BUSINESS PLATFORM</p>
       <h1>{t("login.headline")}</h1><p>{t("login.copy")}</p>
       <div className="signal"><span />{t("login.signal")}</div>
