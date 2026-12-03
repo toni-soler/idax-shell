@@ -10,8 +10,9 @@ import es.idynamicsax.idax.alerts.SavedFilterAlertService;
 import es.idynamicsax.idax.service.me.UserPreferencesService;
 import es.idynamicsax.idax.service.permission.RolePermissionService;
 import es.idynamicsax.idax.service.tenant.TenantUserService;
-import es.idynamicsax.idax.service.tenant.dto.TenantUserRequest;
 import es.idynamicsax.idax.service.tenant.dto.TenantUserResponse;
+import io.github.tonisoler.idaxshell.communication.CommunicationLanguages;
+import io.github.tonisoler.idaxshell.communication.WelcomeLanguage;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -25,19 +26,25 @@ class AdministrationRoleTemplatesTest {
   final RoleTemplateService templates = mock(RoleTemplateService.class);
   final es.idynamicsax.idax.config.IdaxMailProperties mail = new es.idynamicsax.idax.config.IdaxMailProperties();
   final es.idynamicsax.idax.repository.AppUserRepository appUsers = mock(es.idynamicsax.idax.repository.AppUserRepository.class);
+  final CommunicationLanguages languages = mock(CommunicationLanguages.class);
+  final WelcomeLanguage welcomeLanguage = new WelcomeLanguage();
   final AdministrationController controller = new AdministrationController(users, roles, mock(UserPreferencesService.class),
-      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates, mail, appUsers);
+      mock(SavedFilterAlertService.class), mock(SavedFilterAlertRunnerService.class), new ObjectMapper(), templates, mail, appUsers,
+      languages, welcomeLanguage);
+
+  static ShellUser.Request req(String subject, String email, String name, String provider, String password, String role,
+      Boolean enabled, Boolean bpm) { return new ShellUser.Request(subject, email, name, provider, password, role, enabled, bpm, null); }
 
   @Test void aNewMemberJoinsWithTheDefaultTemplateRoles() {
     UUID userId = UUID.randomUUID();
     var created = new TenantUserResponse(userId, "ana@x", "ana@x", "Ana", "local", "user", true, false);
-    var request = new TenantUserRequest("ana@x", "ana@x", "Ana", "local", "secret", "user", true, false);
-    when(users.create(tenant, request)).thenReturn(created);
+    var request = req("ana@x", "ana@x", "Ana", "local", "secret", "user", true, false);
+    when(users.create(tenant, request.toCore())).thenReturn(created);
 
-    assertSame(created, controller.createUser(tenant, request));
+    assertEquals(ShellUser.View.of(created, null), controller.createUser(tenant, request));
 
     var order = inOrder(users, templates);
-    order.verify(users).create(tenant, request);
+    order.verify(users).create(tenant, request.toCore());
     order.verify(templates).assignDefaults(tenant, userId);
   }
 
@@ -77,31 +84,76 @@ class AdministrationRoleTemplatesTest {
   }
 
   @Test void anEmptyPasswordIsOnlyAcceptedWhenTheWelcomeEmailWillTellIt() {
-    var blank = new TenantUserRequest("eva@x", "eva@x", "Eva", "local", " ", "user", true, false);
+    var blank = req("eva@x", "eva@x", "Eva", "local", " ", "user", true, false);
     var refused = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> controller.createUser(tenant, blank));
     assertEquals("PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL", refused.getReason());
-    verify(users, never()).create(tenant, blank);
+    verify(users, never()).create(tenant, blank.toCore());
     assertEquals(false, controller.welcomeEmail(tenant).get("enabled"));
 
     mail.setEnabled(true);
     var created = new TenantUserResponse(UUID.randomUUID(), "eva@x", "eva@x", "Eva", "local", "user", true, false);
-    when(users.create(tenant, blank)).thenReturn(created);
-    assertSame(created, controller.createUser(tenant, blank));
+    when(users.create(tenant, blank.toCore())).thenReturn(created);
+    assertEquals(ShellUser.View.of(created, null), controller.createUser(tenant, blank));
     assertEquals(true, controller.welcomeEmail(tenant).get("enabled"));
   }
 
   @Test void addingBackAnExistingUserWithAnEmptyPasswordIsRefusedBecauseNoEmailWouldTellIt() {
     mail.setEnabled(true);
-    var blank = new TenantUserRequest("cam@x", "cam@x", "Cam", "local", "", "user", true, false);
+    var blank = req("cam@x", "cam@x", "Cam", "local", "", "user", true, false);
     when(appUsers.existsByExternalSubject("local:cam@x")).thenReturn(true);
     var refused = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> controller.createUser(tenant, blank));
     assertEquals("USER_EXISTS_SET_PASSWORD", refused.getReason());
     assertEquals(409, refused.getStatusCode().value());
-    verify(users, never()).create(tenant, blank);
+    verify(users, never()).create(tenant, blank.toCore());
 
-    var withPassword = new TenantUserRequest("cam@x", "cam@x", "Cam", "local", "a chosen password", "user", true, false);
+    var withPassword = req("cam@x", "cam@x", "Cam", "local", "a chosen password", "user", true, false);
     var created = new TenantUserResponse(UUID.randomUUID(), "cam@x", "cam@x", "Cam", "local", "user", true, false);
-    when(users.create(tenant, withPassword)).thenReturn(created);
-    assertSame(created, controller.createUser(tenant, withPassword));
+    when(users.create(tenant, withPassword.toCore())).thenReturn(created);
+    assertEquals(ShellUser.View.of(created, null), controller.createUser(tenant, withPassword));
+  }
+
+  @Test void theLanguageChosenOnCreationIsStoredAndWritesTheWelcomeEmail() {
+    mail.setEnabled(true);
+    UUID userId = UUID.randomUUID();
+    var request = new ShellUser.Request("lu@x", "lu@x", "Lu", "local", "", "user", true, false, "en-GB");
+    var created = new TenantUserResponse(userId, "lu@x", "lu@x", "Lu", "local", "user", true, false);
+    when(users.create(tenant, request.toCore())).thenAnswer(call -> {
+      assertEquals("en", welcomeLanguage.take("lu@x"), "remembered before the Core sends the email");
+      return created;
+    });
+    assertEquals(ShellUser.View.of(created, "en"), controller.createUser(tenant, request));
+    verify(languages).set(tenant, userId, "en");
+  }
+
+  @Test void withoutALanguageTheWelcomeUsesTheInstallationDefaultAndNothingIsStored() {
+    mail.setEnabled(true);
+    when(languages.fallback()).thenReturn("es");
+    var request = req("mo@x", "mo@x", "Mo", "local", "", "user", true, false);
+    when(users.create(tenant, request.toCore())).thenAnswer(call -> {
+      assertEquals("es", welcomeLanguage.take("mo@x"));
+      return new TenantUserResponse(UUID.randomUUID(), "mo@x", "mo@x", "Mo", "local", "user", true, false);
+    });
+    controller.createUser(tenant, request);
+    verify(languages, never()).set(any(UUID.class), any(UUID.class), any());
+  }
+
+  @Test void anUnknownLanguageIsRefusedBeforeAnythingIsCreated() {
+    var request = new ShellUser.Request("x@x", "x@x", "X", "local", "a password!", "user", true, false, "klingon");
+    var refused = assertThrows(ResponseStatusException.class, () -> controller.createUser(tenant, request));
+    assertEquals("UNSUPPORTED_LANGUAGE", refused.getReason());
+    verify(users, never()).create(any(), any());
+  }
+
+  @Test void editingCanChangeAMembersLanguageAndTheListShowsIt() {
+    UUID userId = UUID.randomUUID();
+    var row = new TenantUserResponse(userId, "cam@x", "cam@x", "Cam", "local", "user", true, false);
+    var request = new ShellUser.Request("cam@x", "cam@x", "Cam", "local", null, "user", true, false, "fr");
+    when(users.update(tenant, userId, request.toCore())).thenReturn(row);
+    assertEquals("fr", controller.updateUser(tenant, userId, request).language());
+    verify(languages).set(tenant, userId, "fr");
+
+    when(users.findAll(tenant)).thenReturn(List.of(row));
+    when(languages.chosen(tenant, userId)).thenReturn("fr");
+    assertEquals("fr", controller.users(tenant).get(0).language());
   }
 }
