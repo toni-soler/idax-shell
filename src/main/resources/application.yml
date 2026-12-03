@@ -19,7 +19,11 @@ idax:
     welcome-email:
       product-name: "${IDAX_WELCOME_PRODUCT_NAME:IDAX}"
       accent-color: "${IDAX_WELCOME_ACCENT_COLOR:#0f766e}"
-      password-hint: "${IDAX_WELCOME_PASSWORD_HINT:Mi cuenta (el círculo con tu inicial) → Cambiar contraseña}"
+      # Per language: "es=Mi perfil → Cambiar contraseña|en=My profile → Change password". Empty: the Shell's own path.
+      password-hint: "${IDAX_WELCOME_PASSWORD_HINT:}"
+    communications:
+      # Language of the welcome email and later communications for people with no language chosen.
+      default-language: "${IDAX_DEFAULT_LANGUAGE:es}"
     bootstrap-token-file: ${BOOTSTRAP_TOKEN_FILE:/run/secrets/bootstrap_token}
     extension-manifest: ${EXTENSION_MANIFEST:classpath:extensions.json}
     local-demo:

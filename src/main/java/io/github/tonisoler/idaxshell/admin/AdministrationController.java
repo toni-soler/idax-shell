@@ -20,6 +20,8 @@ import es.idynamicsax.idax.service.permission.dto.UserRolesRequest;
 import es.idynamicsax.idax.service.tenant.TenantUserService;
 import es.idynamicsax.idax.service.tenant.dto.TenantUserRequest;
 import es.idynamicsax.idax.service.tenant.dto.TenantUserResponse;
+import io.github.tonisoler.idaxshell.communication.CommunicationLanguages;
+import io.github.tonisoler.idaxshell.communication.WelcomeLanguage;
 import jakarta.validation.Valid;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -49,23 +51,37 @@ public class AdministrationController {
   private final RoleTemplateService templates;
   private final IdaxMailProperties mail;
   private final AppUserRepository appUsers;
+  private final CommunicationLanguages languages;
+  private final WelcomeLanguage welcomeLanguage;
 
   public AdministrationController(TenantUserService users, RolePermissionService roles,
       UserPreferencesService preferences, SavedFilterAlertService alerts,
       SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates, IdaxMailProperties mail,
-      AppUserRepository appUsers) {
+      AppUserRepository appUsers, CommunicationLanguages languages, WelcomeLanguage welcomeLanguage) {
     this.users = users; this.roles = roles; this.preferences = preferences;
     this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates; this.mail = mail; this.appUsers = appUsers;
+    this.languages = languages; this.welcomeLanguage = welcomeLanguage;
   }
 
   @GetMapping("/users")
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.read')")
-  public List<TenantUserResponse> users(@PathVariable UUID tenantId) { return users.findAll(tenantId); }
+  public List<ShellUser.View> users(@PathVariable UUID tenantId) {
+    return users.findAll(tenantId).stream().map(user -> ShellUser.View.of(user, languages.chosen(tenantId, user.userId()))).toList();
+  }
+
+  /** The languages a member can be written to in, and the one used when none is chosen. */
+  @GetMapping("/users/languages")
+  @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.read')")
+  public Map<String, Object> userLanguages(@PathVariable UUID tenantId) {
+    return Map.of("supported", CommunicationLanguages.SUPPORTED, "fallback", languages.fallback());
+  }
 
   @PostMapping("/users") @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.create')")
   @Transactional
-  public TenantUserResponse createUser(@PathVariable UUID tenantId, @RequestBody TenantUserRequest request) {
+  public ShellUser.View createUser(@PathVariable UUID tenantId, @RequestBody ShellUser.Request body) {
+    String language = language(body.language());
+    TenantUserRequest request = body.toCore();
     // With no password the Core generates a temporary one and only the welcome email tells it: without that email
     // nobody would ever know it, so an empty password is refused unless welcome emails are on.
     boolean local = request.authProvider() == null || "local".equalsIgnoreCase(request.authProvider());
@@ -76,11 +92,22 @@ public class AdministrationController {
     if (local && (request.password() == null || request.password().isBlank()) && request.subject() != null
         && appUsers.existsByExternalSubject(localSubject(request.subject())))
       throw new ResponseStatusException(HttpStatus.CONFLICT, "USER_EXISTS_SET_PASSWORD");
+    // The welcome email goes out after commit, written in the language chosen here (or the installation's default).
+    if (request.subject() != null) welcomeLanguage.remember(request.subject(), language == null ? languages.fallback() : language);
     TenantUserResponse created = users.create(tenantId, request);
     // A new member joins with the roles the installed modules declare as default (RoleTemplateService),
     // in the same transaction: never a member who exists without them.
     templates.assignDefaults(tenantId, created.userId());
-    return created;
+    if (language != null) languages.set(tenantId, created.userId(), language);
+    return ShellUser.View.of(created, language != null ? language : languages.chosen(tenantId, created.userId()));
+  }
+
+  /** The IDAX code for a requested language; null when none was asked for; 400 UNSUPPORTED_LANGUAGE otherwise. */
+  private static String language(String requested) {
+    if (requested == null || requested.isBlank()) return null;
+    String language = CommunicationLanguages.normalize(requested);
+    if (language == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "UNSUPPORTED_LANGUAGE");
+    return language;
   }
 
   /** The Core stores LOCAL users under "local:" + the subject it was given. */
@@ -96,8 +123,14 @@ public class AdministrationController {
 
   @PutMapping("/users/{userId}")
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.update')")
-  public TenantUserResponse updateUser(@PathVariable UUID tenantId, @PathVariable UUID userId,
-      @RequestBody TenantUserRequest request) { return users.update(tenantId, userId, request); }
+  @Transactional
+  public ShellUser.View updateUser(@PathVariable UUID tenantId, @PathVariable UUID userId,
+      @RequestBody ShellUser.Request body) {
+    String language = language(body.language());
+    TenantUserResponse updated = users.update(tenantId, userId, body.toCore());
+    if (language != null) languages.set(tenantId, userId, language);
+    return ShellUser.View.of(updated, language != null ? language : languages.chosen(tenantId, userId));
+  }
 
   @DeleteMapping("/users/{userId}") @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.delete')")

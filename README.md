@@ -19,9 +19,16 @@ legacy integration or generator source.
   off unless `IDAX_MAIL_ENABLED=true` and `SPRING_MAIL_HOST`/`SPRING_MAIL_USERNAME`/`SPRING_MAIL_PASSWORD` are set
   (`IDAX_MAIL_FROM`, `IDAX_MAIL_FROM_NAME`, `IDAX_MAIL_FRONTEND_URL` for the sign-in link). The message is the
   Shell's: `IDAX_WELCOME_PRODUCT_NAME` (subject and heading), `IDAX_WELCOME_ACCENT_COLOR` (#hex) and
-  `IDAX_WELCOME_PASSWORD_HINT` (where the person changes the temporary password) present the product it signs into.
-  The email is only sent when the account is new: removing a user ends their membership but keeps the account and its
-  password, so adding them back with an empty password is refused (`USER_EXISTS_SET_PASSWORD`);
+  `IDAX_WELCOME_PASSWORD_HINT` (where the person changes the temporary password, per language:
+  `es=Mi perfil → Cambiar contraseña|en=My profile → Change password|...`; empty for the Shell's own path) present
+  the product it signs into. The email is only sent when the account is new: removing a user ends their membership but
+  keeps the account and its password, so adding them back with an empty password is refused (`USER_EXISTS_SET_PASSWORD`);
+- every member has a language (IDAX Core's `default_language` preference, per workspace): the administrator picks it
+  when creating or editing the user (`language` on `/users`, preset to their own), and the person changes it by picking
+  another language while signed in (`/api/shell/v1/me/language`, which front doors built on the Shell also use). The
+  welcome email and every later communication are written in it (`CommunicationLanguages` + `CommunicationTexts`, whose
+  words live in `src/main/resources/i18n/communications_*.properties` for the 12 IDAX languages); people with none get
+  `IDAX_DEFAULT_LANGUAGE` (default `es`);
 - [module role templates](docs/MODULE_ROLE_TEMPLATES.md): an extension declares the roles it
   needs; the Shell keeps them in every workspace and new members join with the default ones;
 - a production-oriented Compose topology for PostgreSQL, Core, Shell, Ledger,

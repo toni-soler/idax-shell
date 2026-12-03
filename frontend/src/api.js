@@ -53,6 +53,8 @@ export const shellApi = {
   tenants: () => request("/api/shell/v1/tenants"),
   // The signed-in person's own two-step sign-in (AccountSecurityController).
   welcomeEmail: (tenantId) => request(`/api/shell/v1/tenants/${tenantId}/users/welcome-email`),
+  myLanguage: () => request("/api/shell/v1/me/language"),
+  setMyLanguage: (language) => request("/api/shell/v1/me/language", { method: "PUT", body: JSON.stringify({ language }) }),
   changePassword: (currentPassword, newPassword) => request("/api/shell/v1/me/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
   mfaStatus: () => request("/api/shell/v1/me/mfa"),
   mfaSetup: () => request("/api/shell/v1/me/mfa/setup", { method: "POST" }),

@@ -223,3 +223,21 @@ test("the Shell's reasons for refusing a new user are shown translated, not as c
   assert.match(crud, /PASSWORD_REQUIRED_WITHOUT_WELCOME_EMAIL: "users\.passwordRequired"/);
 });
 
+
+test("a new user gets a language, preset to the administrator's own, for their welcome email and communications", () => {
+  const crud = read("../src/CrudWorkspace.jsx");
+  assert.match(crud, /\{ key: "language", type: "language" \}/);
+  assert.match(crud, /data-testid="user-language"/);
+  assert.match(crud, /language: localeNames\[locale\] \? locale : ""/);
+  assert.match(crud, /UNSUPPORTED_LANGUAGE: "users\.unsupportedLanguage"/);
+  assert.match(crud, /columns: \["displayName", "email", "language", "role", "enabled"\]/);
+});
+
+test("one's own language is stored when chosen while signed in and opens the interface after signing in", () => {
+  const app = read("../src/App.jsx");
+  const api = read("../src/api.js");
+  assert.match(api, /myLanguage: \(\) => request\("\/api\/shell\/v1\/me\/language"\)/);
+  assert.match(api, /setMyLanguage: \(language\) => request\("\/api\/shell\/v1\/me\/language", \{ method: "PUT"/);
+  assert.match(app, /else if \(!session\.demo\) shellApi\.setMyLanguage\(value\)/);
+  assert.match(app, /if \(!chosenBeforeSignIn\.current && mine\?\.language && locales\[mine\.language\]\)/);
+});

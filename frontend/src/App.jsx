@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import AccountPassword from "./AccountPassword.jsx";
 import AccountSecurity from "./AccountSecurity.jsx";
 import MfaKey from "./MfaKey.jsx";
 import { shellApi } from "./api.js";
-import { localeNames, resolveLocale, translate } from "./i18n.js";
+import { localeNames, locales, resolveLocale, translate } from "./i18n.js";
 import { useLocation, useNavigate } from "react-router-dom";
 import ModuleHost from "./ModuleHost.jsx";
 import CrudWorkspace from "./CrudWorkspace.jsx";
@@ -143,7 +143,7 @@ function Workspace({ session, t, locale, setLocale, onLogout }) {
         {extension && <ModuleHost key={`${extension.id}:${tenant}`} moduleKey={extension.id} session={{...session,activeTenantId:tenant}} locale={locale} onBack={() => navigate("/")} />}
         {page === "home" && <><p className="lead">{t("home.lead")}</p><div className="metrics"><article><span>{t("home.modules")}</span><strong>{modules.length}</strong></article><article><span>{t("home.tenant")}</span><strong>{tenants.find((x) => x.id === tenant)?.name}</strong></article><article><span>{t("home.status")}</span><strong className="online">● {t("home.online")}</strong></article></div><ModuleGrid modules={modules} t={t} /></>}
         {page === "modules" && <><p className="lead">{t("modules.lead")}</p><ModuleGrid modules={modules} t={t} /></>}
-        {(page === "users" || page === "roles" || page === "alerts") && <CrudWorkspace kind={page} tenantId={tenant} session={session} t={t} draft={page === "alerts" ? alertDraft : null} onNavigate={(target, draft) => { setAlertDraft(draft || null); navigate(`/${target}`); }} />}
+        {(page === "users" || page === "roles" || page === "alerts") && <CrudWorkspace kind={page} tenantId={tenant} session={session} t={t} locale={locale} draft={page === "alerts" ? alertDraft : null} onNavigate={(target, draft) => { setAlertDraft(draft || null); navigate(`/${target}`); }} />}
         {page === "tenants" && session.user?.superuser && <TenantAdmin t={t} />}
         {page === "account" && !session.demo && <AccountPassword t={t} />}
         {page === "account" && !session.demo && <AccountSecurity t={t} />}
@@ -159,8 +159,21 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
   const t = useMemo(() => (key) => translate(locale, key), [locale]);
-  const setLocale = (value) => { localStorage.setItem("idax.locale", value); document.documentElement.lang = value; setLocaleState(value); };
+  // The person's language is also the one they are written to in (welcome email, later communications): a choice made
+  // while signed in is stored for them; after signing in the interface opens in the stored one, unless they picked a
+  // language on the sign-in page just now (then that choice is stored).
+  const chosenBeforeSignIn = useRef(false);
+  const applyLocale = (value) => { localStorage.setItem("idax.locale", value); document.documentElement.lang = value; setLocaleState(value); };
+  const setLocale = (value) => { applyLocale(value); if (!session) chosenBeforeSignIn.current = true; else if (!session.demo) shellApi.setMyLanguage(value).catch(() => {}); };
   useEffect(() => { document.documentElement.lang = locale; shellApi.session().then(setSession).catch(() => {}).finally(() => setChecking(false)); }, []);
+  useEffect(() => {
+    if (!session || session.demo) return;
+    shellApi.myLanguage().then((mine) => {
+      if (!chosenBeforeSignIn.current && mine?.language && locales[mine.language]) { if (mine.language !== locale) applyLocale(mine.language); }
+      else shellApi.setMyLanguage(locale).catch(() => {});
+      chosenBeforeSignIn.current = false;
+    }).catch(() => {});
+  }, [session]);
   if (checking) return <div className="loading"><img src="/logo-mark.svg" alt="IDAX" /></div>;
   if (!session) return <Login t={t} locale={locale} setLocale={setLocale} onEnter={setSession} />;
   return <Workspace session={session} t={t} locale={locale} setLocale={setLocale} onLogout={async () => { if (!session.demo) await shellApi.logout().catch(() => {}); setSession(null); }} />;
