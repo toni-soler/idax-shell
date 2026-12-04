@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.HttpRequestHandler;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 
-/** Maps only manifest-declared SPA prefixes; static resources and APIs retain their handlers. */
+/** Maps only the Shell's own pages and manifest-declared SPA prefixes; static resources and APIs retain their handlers. */
 @Configuration
 public class SpaForwardController {
     @Bean SimpleUrlHandlerMapping extensionSpaMapping(ExtensionRegistry extensions) {
@@ -16,6 +16,7 @@ public class SpaForwardController {
             request.getRequestDispatcher("/index.html").forward(request,response);
         };
         var mappings=new LinkedHashMap<String,Object>();
+        for(String page:ExtensionRegistry.SHELL_PAGES)mappings.put(page,handler);
         for(String route:extensions.routes()){mappings.put(route,handler);mappings.put(route+"/**",handler);}
         return new SimpleUrlHandlerMapping(mappings,1);
     }

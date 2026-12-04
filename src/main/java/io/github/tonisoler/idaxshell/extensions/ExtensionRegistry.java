@@ -11,7 +11,9 @@ import org.springframework.stereotype.Component;
 /** Closed manifest routes, never a blanket public SPA/API wildcard. */
 @Component
 public class ExtensionRegistry {
-    private static final Set<String> RESERVED=Set.of("api","actuator","assets","extensions","generated","swagger-ui","v3","users","roles","alerts","modules","account","error");
+    private static final Set<String> RESERVED=Set.of("api","actuator","assets","extensions","generated","swagger-ui","v3","users","roles","alerts","modules","account","tenants","error");
+    /** The Shell's own pages: a browser reload or a bookmarked link must get the app, exactly these paths, never below. */
+    public static final List<String> SHELL_PAGES=List.of("/users","/roles","/alerts","/modules","/account","/tenants");
     private final JsonNode manifest;
     private final List<String> routes;
     private final List<RoleTemplate> roleTemplates;
@@ -64,6 +66,6 @@ public class ExtensionRegistry {
         if(!Set.of("GET","HEAD").contains(request.getMethod()))return false;
         String path=request.getRequestURI().substring(request.getContextPath().length());
         if(path.contains("%")||path.contains("..")||path.contains("\\")||path.contains("//"))return false;
-        return routes.stream().anyMatch(route->path.equals(route)||path.startsWith(route+"/"));
+        return SHELL_PAGES.contains(path)||routes.stream().anyMatch(route->path.equals(route)||path.startsWith(route+"/"));
     }
 }
