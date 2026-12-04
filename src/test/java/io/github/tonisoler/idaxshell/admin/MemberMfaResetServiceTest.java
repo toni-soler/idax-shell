@@ -45,9 +45,10 @@ class MemberMfaResetServiceTest {
   final LocalAuthenticationService memberships = mock(LocalAuthenticationService.class);
   final IdaxEmailService email = mock(IdaxEmailService.class);
   final UserPreferencesService preferences = mock(UserPreferencesService.class);
+  final io.github.tonisoler.idaxshell.communication.MemberLanguageStore store = mock(io.github.tonisoler.idaxshell.communication.MemberLanguageStore.class);
   final IdaxMailProperties mail = new IdaxMailProperties();
   final MfaResetNotice notice = new MfaResetNotice(email, mail, new WelcomeEmailProperties("Example Market", "#1f4a2c", null),
-      new CommunicationTexts(), new CommunicationLanguages(preferences, "es"));
+      new CommunicationTexts(), new CommunicationLanguages(preferences, store, "es"));
   final MemberMfaResetService service = new MemberMfaResetService(users, appUsers, credentials, encoder, limiter, approvals, mfa, memberships, notice);
   final CurrentUser admin = new CurrentUser(adminId, "boss@x", UUID.randomUUID(), false, Set.of());
   final AppUser member = AppUser.builder().id(memberId).email("ann@x").displayName("Ann").authProvider("local").isSuperuser(false).isActive(true).build();
@@ -60,7 +61,7 @@ class MemberMfaResetServiceTest {
     var credential = new AppUserCredential(); credential.setPasswordHash("hash");
     when(credentials.findByUserId(adminId)).thenReturn(Optional.of(credential));
     when(encoder.matches("right", "hash")).thenReturn(true);
-    when(preferences.get(tenant, memberId)).thenReturn(new UserPreferencesResponse(tenant, memberId, null, null, "en", null, 10, Map.of(), Map.of(), Map.of(), Map.of()));
+    when(store.of(tenant, memberId)).thenReturn("en");
     mail.setEnabled(true);
     mail.setFrontendUrl("https://market.example");
     when(email.send(any())).thenReturn(true);

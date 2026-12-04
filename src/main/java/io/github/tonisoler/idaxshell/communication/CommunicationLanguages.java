@@ -21,11 +21,13 @@ public class CommunicationLanguages {
   public static final List<String> SUPPORTED = List.of("es", "en", "ca", "eu", "gl", "de", "fr", "it", "pt", "pt-BR", "jp", "zh");
 
   private final UserPreferencesService preferences;
+  private final MemberLanguageStore members;
   private final String fallback;
 
-  public CommunicationLanguages(UserPreferencesService preferences,
+  public CommunicationLanguages(UserPreferencesService preferences, MemberLanguageStore members,
       @Value("${idax.shell.communications.default-language:es}") String fallback) {
     this.preferences = preferences;
+    this.members = members;
     String normalized = normalize(fallback);
     this.fallback = normalized == null ? "es" : normalized;
   }
@@ -42,12 +44,23 @@ public class CommunicationLanguages {
 
   public String fallback() { return fallback; }
 
-  /** The language chosen for this person in this tenant, or null when none was ever chosen. */
+  /** The language chosen for this member in this tenant, or null when none was ever chosen. */
   public String chosen(UUID tenantId, UUID userId) {
     try {
-      return normalize(preferences.get(tenantId, userId).defaultLanguage());
+      return normalize(members.of(tenantId, userId));
     } catch (RuntimeException unreadable) {
       return null;
+    }
+  }
+
+  /** The language chosen by each member of the tenant who has one (for the users list). */
+  public java.util.Map<UUID, String> chosenInTenant(UUID tenantId) {
+    try {
+      java.util.Map<UUID, String> chosen = new java.util.HashMap<>();
+      members.ofTenant(tenantId).forEach((user, language) -> { String code = normalize(language); if (code != null) chosen.put(user, code); });
+      return chosen;
+    } catch (RuntimeException unreadable) {
+      return java.util.Map.of();
     }
   }
 
@@ -57,9 +70,12 @@ public class CommunicationLanguages {
     return chosen == null ? fallback : chosen;
   }
 
-  /** Stores the person's language; {@code language} must already be normalized. */
+  /**
+   * Stores a member's language, chosen by an administrator, in the current transaction; {@code language} must
+   * already be normalized. Call it as the last write of the request (see MemberLanguageStore).
+   */
   public void set(UUID tenantId, UUID userId, String language) {
-    preferences.update(tenantId, userId, request(language));
+    members.set(tenantId, userId, language);
   }
 
   public String chosen(CurrentUser user) {

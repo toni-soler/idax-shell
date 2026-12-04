@@ -68,7 +68,9 @@ public class AdministrationController {
   @GetMapping("/users")
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.read')")
   public List<ShellUser.View> users(@PathVariable UUID tenantId) {
-    return users.findAll(tenantId).stream().map(user -> view(tenantId, user)).toList();
+    var chosen = languages.chosenInTenant(tenantId);
+    return users.findAll(tenantId).stream()
+        .map(user -> ShellUser.View.of(user, chosen.get(user.userId()), mfaResets.isActive(user.userId()))).toList();
   }
 
   /** The languages a member can be written to in, and the one used when none is chosen. */
@@ -117,10 +119,6 @@ public class AdministrationController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_MEMBERSHIP");
   }
 
-  private ShellUser.View view(UUID tenantId, TenantUserResponse user) {
-    return ShellUser.View.of(user, languages.chosen(tenantId, user.userId()), mfaResets.isActive(user.userId()));
-  }
-
   /**
    * Resets a member's two-step verification (lost phone). The administrator confirms with their own password and a
    * fresh authenticator code; never one's own, never a superuser; the member is told by email. See MemberMfaResetService.
@@ -163,8 +161,10 @@ public class AdministrationController {
     String language = language(body.language());
     membership(body.role());
     TenantUserResponse updated = users.update(tenantId, userId, body.toCore());
+    boolean mfaActive = mfaResets.isActive(userId);
+    // Last: storing another member's language raises the transaction to idax_admin (MemberLanguageStore).
     if (language != null) languages.set(tenantId, userId, language);
-    return ShellUser.View.of(updated, language != null ? language : languages.chosen(tenantId, userId), mfaResets.isActive(userId));
+    return ShellUser.View.of(updated, language != null ? language : languages.chosen(tenantId, userId), mfaActive);
   }
 
   @DeleteMapping("/users/{userId}") @ResponseStatus(HttpStatus.NO_CONTENT)

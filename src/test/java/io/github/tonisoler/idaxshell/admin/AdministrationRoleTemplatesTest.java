@@ -154,7 +154,7 @@ class AdministrationRoleTemplatesTest {
     verify(languages).set(tenant, userId, "fr");
 
     when(users.findAll(tenant)).thenReturn(List.of(row));
-    when(languages.chosen(tenant, userId)).thenReturn("fr");
+    when(languages.chosenInTenant(tenant)).thenReturn(java.util.Map.of(userId, "fr"));
     assertEquals("fr", controller.users(tenant).get(0).language());
   }
 

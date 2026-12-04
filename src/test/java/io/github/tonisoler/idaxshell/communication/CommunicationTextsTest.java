@@ -61,21 +61,29 @@ class CommunicationTextsTest {
   }
 
   @Test void aPersonIsWrittenToInTheirLanguageOrTheInstallationDefault() {
-    var preferences = mock(UserPreferencesService.class);
+    var store = mock(MemberLanguageStore.class);
     UUID tenant = UUID.randomUUID(), withOne = UUID.randomUUID(), without = UUID.randomUUID();
-    when(preferences.get(tenant, withOne)).thenReturn(response(tenant, withOne, "fr"));
-    when(preferences.get(tenant, without)).thenReturn(response(tenant, without, null));
-    var languages = new CommunicationLanguages(preferences, "en-GB");
+    when(store.of(tenant, withOne)).thenReturn("fr");
+    when(store.ofTenant(tenant)).thenReturn(Map.of(withOne, "fr", without, "klingon"));
+    var languages = new CommunicationLanguages(mock(UserPreferencesService.class), store, "en-GB");
     assertEquals("en", languages.fallback());
     assertEquals("fr", languages.of(tenant, withOne));
     assertEquals("en", languages.of(tenant, without));
     assertNull(languages.chosen(tenant, without));
+    assertEquals(Map.of(withOne, "fr"), languages.chosenInTenant(tenant), "only valid codes are shown");
 
     languages.set(tenant, without, "de");
+    verify(store).set(tenant, without, "de");
+  }
+
+  @Test void aPersonsOwnLanguageGoesThroughCoreAsThemselves() {
+    var preferences = mock(UserPreferencesService.class);
+    var me = new es.idynamicsax.idax.security.CurrentUser(UUID.randomUUID(), "me@x", UUID.randomUUID(), java.util.Set.of());
+    var languages = new CommunicationLanguages(preferences, mock(MemberLanguageStore.class), "es");
+    languages.set(me, "it");
     var request = ArgumentCaptor.forClass(UserPreferencesRequest.class);
-    verify(preferences).update(eq(tenant), eq(without), request.capture());
-    assertEquals("de", request.getValue().defaultLanguage());
-    assertNull(request.getValue().lastLanguage());
+    verify(preferences).update(eq(me), request.capture());
+    assertEquals("it", request.getValue().defaultLanguage());
     assertNull(request.getValue().savedFilters(), "only the language is touched");
   }
 
