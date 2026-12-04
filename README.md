@@ -23,6 +23,15 @@ legacy integration or generator source.
   `es=Mi perfil → Cambiar contraseña|en=My profile → Change password|...`; empty for the Shell's own path) present
   the product it signs into. The email is only sent when the account is new: removing a user ends their membership but
   keeps the account and its password, so adding them back with an empty password is refused (`USER_EXISTS_SET_PASSWORD`);
+- resetting a member's two-step verification (lost or replaced phone) from the users list (`POST /users/{id}/mfa/reset`,
+  `system.users.update`): the administrator confirms with their own password and a fresh code from their own
+  authenticator (claimed through Core's operation approval, so an administrator without two-step verification cannot
+  reset anyone's); never one's own, never a platform superuser, only LOCAL members of the workspace who have it on.
+  Core clears it (audited as `MFA_RESET_BY_ADMIN`) and the member is told by email, in their language, who did it.
+  The list shows who has it on;
+- the membership type is Member, Administrator or Owner (`user`/`admin`/`owner`, anything else is refused): it grants
+  no permission (roles do), but administrators and owners administer the workspace and STIR treats them as the
+  community authority while ordinary governance is not enabled;
 - every member has a language (IDAX Core's `default_language` preference, per workspace): the administrator picks it
   when creating or editing the user (`language` on `/users`, preset to their own), and the person changes it by picking
   another language while signed in (`/api/shell/v1/me/language`, which front doors built on the Shell also use). The

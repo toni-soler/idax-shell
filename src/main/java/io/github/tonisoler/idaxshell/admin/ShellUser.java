@@ -16,12 +16,15 @@ public final class ShellUser {
     }
   }
 
-  /** Core's TenantUserResponse plus the language chosen for the person (null when none was chosen). */
+  /**
+   * Core's TenantUserResponse plus the language chosen for the person (null when none was chosen) and whether they
+   * have two-step verification active.
+   */
   public record View(UUID userId, String subject, String email, String displayName, String authProvider, String role,
-      boolean enabled, boolean bpmUserEnabled, String language) {
-    static View of(TenantUserResponse user, String language) {
+      boolean enabled, boolean bpmUserEnabled, String language, boolean mfaActive) {
+    static View of(TenantUserResponse user, String language, boolean mfaActive) {
       return new View(user.userId(), user.subject(), user.email(), user.displayName(), user.authProvider(), user.role(),
-          user.enabled(), user.bpmUserEnabled(), language);
+          user.enabled(), user.bpmUserEnabled(), language, mfaActive);
     }
   }
 }

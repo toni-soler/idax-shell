@@ -19,6 +19,12 @@ public class AdministrationExceptionHandler {
    * directly. Left to Spring's default it becomes an /error dispatch, which Spring Security denies:
    * the client saw an empty 403 instead of the status and its reason.
    */
+  /** Too many wrong passwords or codes (for instance confirming a two-step verification reset). */
+  @ExceptionHandler(es.idynamicsax.idax.service.security.AuthRateLimiterService.RateLimitedException.class)
+  ResponseEntity<Map<String, String>> rateLimited(es.idynamicsax.idax.service.security.AuthRateLimiterService.RateLimitedException exception) {
+    return ResponseEntity.status(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS).body(Map.of("code", "RATE_LIMITED", "message", "RATE_LIMITED"));
+  }
+
   @ExceptionHandler(ResponseStatusException.class)
   ResponseEntity<Map<String, String>> status(ResponseStatusException exception) {
     String reason = exception.getReason() == null ? exception.getStatusCode().toString() : exception.getReason();

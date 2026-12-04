@@ -53,20 +53,24 @@ public class AdministrationController {
   private final AppUserRepository appUsers;
   private final CommunicationLanguages languages;
   private final WelcomeLanguage welcomeLanguage;
+  private final MemberMfaResetService mfaResets;
 
   public AdministrationController(TenantUserService users, RolePermissionService roles,
       UserPreferencesService preferences, SavedFilterAlertService alerts,
       SavedFilterAlertRunnerService alertRunner, ObjectMapper mapper, RoleTemplateService templates, IdaxMailProperties mail,
-      AppUserRepository appUsers, CommunicationLanguages languages, WelcomeLanguage welcomeLanguage) {
+      AppUserRepository appUsers, CommunicationLanguages languages, WelcomeLanguage welcomeLanguage,
+      MemberMfaResetService mfaResets) {
     this.users = users; this.roles = roles; this.preferences = preferences;
     this.alerts = alerts; this.alertRunner = alertRunner; this.mapper = mapper; this.templates = templates; this.mail = mail; this.appUsers = appUsers;
-    this.languages = languages; this.welcomeLanguage = welcomeLanguage;
+    this.languages = languages; this.welcomeLanguage = welcomeLanguage; this.mfaResets = mfaResets;
   }
 
   @GetMapping("/users")
   @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.read')")
   public List<ShellUser.View> users(@PathVariable UUID tenantId) {
-    return users.findAll(tenantId).stream().map(user -> ShellUser.View.of(user, languages.chosen(tenantId, user.userId()))).toList();
+    var chosen = languages.chosenInTenant(tenantId);
+    return users.findAll(tenantId).stream()
+        .map(user -> ShellUser.View.of(user, chosen.get(user.userId()), mfaResets.isActive(user.userId()))).toList();
   }
 
   /** The languages a member can be written to in, and the one used when none is chosen. */
@@ -81,6 +85,7 @@ public class AdministrationController {
   @Transactional
   public ShellUser.View createUser(@PathVariable UUID tenantId, @RequestBody ShellUser.Request body) {
     String language = language(body.language());
+    membership(body.role());
     TenantUserRequest request = body.toCore();
     // With no password the Core generates a temporary one and only the welcome email tells it: without that email
     // nobody would ever know it, so an empty password is refused unless welcome emails are on.
@@ -99,7 +104,34 @@ public class AdministrationController {
     // in the same transaction: never a member who exists without them.
     templates.assignDefaults(tenantId, created.userId());
     if (language != null) languages.set(tenantId, created.userId(), language);
-    return ShellUser.View.of(created, language != null ? language : languages.chosen(tenantId, created.userId()));
+    return ShellUser.View.of(created, language != null ? language : languages.chosen(tenantId, created.userId()), false);
+  }
+
+  /**
+   * The membership type is not a permission (roles grant those) but it is not only a label either: owner and admin
+   * administer the workspace and, in STIR, act as the community authority while ordinary governance is not enabled.
+   * Only these three values exist; anything else is refused (null keeps the current one).
+   */
+  static final java.util.Set<String> MEMBERSHIPS = java.util.Set.of("user", "admin", "owner");
+
+  private static void membership(String requested) {
+    if (requested != null && !requested.isBlank() && !MEMBERSHIPS.contains(requested.trim().toLowerCase(java.util.Locale.ROOT)))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_MEMBERSHIP");
+  }
+
+  /**
+   * Resets a member's two-step verification (lost phone). The administrator confirms with their own password and a
+   * fresh authenticator code; never one's own, never a superuser; the member is told by email. See MemberMfaResetService.
+   */
+  @PostMapping("/users/{userId}/mfa/reset") @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("@tenantAuth.validateTenantAccess(#tenantId) and @permissionService.hasPermission('system.users.update')")
+  public void resetMemberMfa(@PathVariable UUID tenantId, @PathVariable UUID userId,
+      @AuthenticationPrincipal CurrentUser admin, @RequestBody(required = false) MfaResetRequest request) {
+    mfaResets.reset(admin, tenantId, userId, request == null ? null : request.password(), request == null ? null : request.code());
+  }
+
+  public record MfaResetRequest(String password, String code) {
+    @Override public String toString() { return "MfaResetRequest[<redacted>]"; }
   }
 
   /** The IDAX code for a requested language; null when none was asked for; 400 UNSUPPORTED_LANGUAGE otherwise. */
@@ -127,9 +159,12 @@ public class AdministrationController {
   public ShellUser.View updateUser(@PathVariable UUID tenantId, @PathVariable UUID userId,
       @RequestBody ShellUser.Request body) {
     String language = language(body.language());
+    membership(body.role());
     TenantUserResponse updated = users.update(tenantId, userId, body.toCore());
+    boolean mfaActive = mfaResets.isActive(userId);
+    // Last: storing another member's language raises the transaction to idax_admin (MemberLanguageStore).
     if (language != null) languages.set(tenantId, userId, language);
-    return ShellUser.View.of(updated, language != null ? language : languages.chosen(tenantId, userId));
+    return ShellUser.View.of(updated, language != null ? language : languages.chosen(tenantId, userId), mfaActive);
   }
 
   @DeleteMapping("/users/{userId}") @ResponseStatus(HttpStatus.NO_CONTENT)

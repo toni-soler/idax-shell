@@ -22,7 +22,7 @@ class ShellWelcomeEmailServiceTest {
 
   ShellWelcomeEmailService service(WelcomeEmailProperties welcome) {
     return new ShellWelcomeEmailService(email, mail, welcome, new CommunicationTexts(),
-        new CommunicationLanguages(mock(UserPreferencesService.class), "es"), welcomeLanguage);
+        new CommunicationLanguages(mock(UserPreferencesService.class), mock(io.github.tonisoler.idaxshell.communication.MemberLanguageStore.class), "es"), welcomeLanguage);
   }
 
   IdaxEmailMessage sent() {
