@@ -86,9 +86,8 @@ test("the Roles editor blocks saving and surfaces an error when the permission c
 
 test("an inactive role assigned to a user still renders instead of silently vanishing from the editor",()=>{
   const crud = read("../src/CrudWorkspace.jsx");
-  // the label dropdown must keep the currently-assigned role's option even if it's inactive,
-  // instead of falling back to whatever active role happens to render first
-  assert.match(crud, /const roleLabelOptions = roleCatalog\.filter\(\(role\) => role\.enabled !== false \|\| role\.key === value\.role\)/);
+  // the membership type is no longer picked from the role catalog (it is Member/Administrator/Owner), so only the
+  // roles checkbox list below depends on it
   // same for the roleIds checkbox list - an inactive-but-assigned role must stay checkable,
   // or any interaction with the list would silently drop it from the saved set
   assert.match(crud, /const roleCheckboxOptions = roleCatalog\.filter\(\(role\) => role\.enabled !== false \|\| assignedRoleIds\.includes\(role\.id\)\)/);
@@ -230,7 +229,7 @@ test("a new user gets a language, preset to the administrator's own, for their w
   assert.match(crud, /data-testid="user-language"/);
   assert.match(crud, /language: localeNames\[locale\] \? locale : ""/);
   assert.match(crud, /UNSUPPORTED_LANGUAGE: "users\.unsupportedLanguage"/);
-  assert.match(crud, /columns: \["displayName", "email", "language", "role", "enabled"\]/);
+  assert.match(crud, /columns: \["displayName", "email", "language", "role", "mfaActive", "enabled"\]/);
 });
 
 test("one's own language is stored when chosen while signed in and opens the interface after signing in", () => {
@@ -240,4 +239,25 @@ test("one's own language is stored when chosen while signed in and opens the int
   assert.match(api, /setMyLanguage: \(language\) => request\("\/api\/shell\/v1\/me\/language", \{ method: "PUT"/);
   assert.match(app, /else if \(!session\.demo\) shellApi\.setMyLanguage\(value\)/);
   assert.match(app, /if \(!chosenBeforeSignIn\.current && mine\?\.language && locales\[mine\.language\]\)/);
+});
+
+test("an administrator resets a member's two-step verification with their own password and code, never their own", () => {
+  const crud = read("../src/CrudWorkspace.jsx");
+  const dialog = read("../src/MfaResetDialog.jsx");
+  const api = read("../src/api.js");
+  assert.match(api, /resetMemberMfa: \(tenantId, userId, password, code\) => request\(`\/api\/shell\/v1\/tenants\/\$\{encodeURIComponent\(tenantId\)\}\/users\/\$\{encodeURIComponent\(userId\)\}\/mfa\/reset`, \{ method: "POST"/);
+  assert.match(crud, /kind === "users" && !demo && row\.mfaActive && row\.userId !== session\?\.user\?\.id && <button type="button"/);
+  assert.match(crud, /data-testid="user-mfa-state"/);
+  assert.match(dialog, /autoComplete="current-password"/);
+  assert.match(dialog, /autoComplete="one-time-code"/);
+  assert.match(dialog, /setPassword\(""\); setCode\(""\); setBusy\(false\);/);
+  assert.doesNotMatch(dialog, /localStorage|sessionStorage/);
+});
+
+test("the membership type is Member, Administrator or Owner, and says what it means", () => {
+  const crud = read("../src/CrudWorkspace.jsx");
+  assert.match(crud, /export const MEMBERSHIPS = \["user", "admin", "owner"\];/);
+  assert.match(crud, /data-testid="user-membership"/);
+  assert.match(crud, /<small>\{t\("field\.roleHint"\)\}<\/small>/);
+  assert.match(crud, /if \(!MEMBERSHIPS\.includes\(next\.role\)\) next\.role = "user";/);
 });

@@ -65,6 +65,7 @@ export const shellApi = {
   users: (tenantId) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/users`),
   createUser: (tenantId, body) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/users`, { method: "POST", body: JSON.stringify(body) }),
   updateUser: (tenantId, userId, body) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/users/${encodeURIComponent(userId)}`, { method: "PUT", body: JSON.stringify(body) }),
+  resetMemberMfa: (tenantId, userId, password, code) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/users/${encodeURIComponent(userId)}/mfa/reset`, { method: "POST", body: JSON.stringify({ password, code }) }),
   deleteUser: (tenantId, userId) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/users/${encodeURIComponent(userId)}`, { method: "DELETE" }),
   roles: (tenantId) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/roles`),
   createRole: (tenantId, body) => request(`/api/shell/v1/tenants/${encodeURIComponent(tenantId)}/roles`, { method: "POST", body: JSON.stringify(body) }),

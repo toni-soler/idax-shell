@@ -34,7 +34,7 @@ class CommunicationTextsTest {
       for (String key : english.stringPropertyNames()) {
         String value = texts.getProperty(key);
         assertFalse(value.isBlank(), language + " " + key);
-        for (String placeholder : new String[] {"{product}", "{name}", "{link}", "{hint}"})
+        for (String placeholder : new String[] {"{product}", "{name}", "{link}", "{hint}", "{admin}"})
           assertEquals(english.getProperty(key).contains(placeholder), value.contains(placeholder), language + " " + key + " " + placeholder);
       }
     }
