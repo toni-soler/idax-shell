@@ -38,6 +38,11 @@ legacy integration or generator source.
   welcome email and every later communication are written in it (`CommunicationLanguages` + `CommunicationTexts`, whose
   words live in `src/main/resources/i18n/communications_*.properties` for the 12 IDAX languages); people with none get
   `IDAX_DEFAULT_LANGUAGE` (default `es`);
+- [member notices](docs/MEMBER_NOTICES.md) (`POST /api/shell/v1/member-notices`): a service with a client-credentials
+  token (audience `idax-shell`, permission `shell.member-notices.send`, one grant per workspace) asks the Shell to email
+  one member of that workspace. The service writes the words in the languages it has; the Shell picks the member's,
+  escapes the text, frames it like its other emails and only allows links to `idax.shell.member-notices.link-origins`.
+  The service never sees the member's address or language. `scripts/service_client.sh` provisions such a client;
 - [module role templates](docs/MODULE_ROLE_TEMPLATES.md): an extension declares the roles it
   needs; the Shell keeps them in every workspace and new members join with the default ones;
 - a production-oriented Compose topology for PostgreSQL, Core, Shell, Ledger,
