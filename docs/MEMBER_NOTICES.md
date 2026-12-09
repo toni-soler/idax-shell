@@ -79,7 +79,7 @@ per workspace the service works for (the same secret serves every workspace, onl
 
 ```sh
 PG=<postgres container> CLIENT_ID=market-notices TENANT_ID=<workspace id> AUDIENCE=idax-shell \
-PERMISSIONS=shell.member-notices.send SECRET_FILE=/path/to/market_notices_secret sh scripts/service_client.sh
+PERMISSIONS=shell.member-notices.send SECRET_FILE=/path/to/market_notices_secret [SECRET_MODE=644] sh scripts/service_client.sh
 ```
 
 The service then asks for a token with

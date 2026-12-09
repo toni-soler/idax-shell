@@ -3,20 +3,22 @@
 # (POST /api/service-auth/token). Safe to run again: it creates only what is missing.
 #
 #   PG=<postgres container> CLIENT_ID=<id> TENANT_ID=<uuid> AUDIENCE=<audience> PERMISSIONS=<a,b> \
-#   SECRET_FILE=<path> [DISPLAY_NAME=<text>] [DB=idax] [ACTOR=<operator>] sh scripts/service_client.sh
+#   SECRET_FILE=<path> [SECRET_MODE=600] [DISPLAY_NAME=<text>] [DB=idax] [ACTOR=<operator>] sh scripts/service_client.sh
 #
 # - The client is created through idax_core.service_principal_create, the grant through
 #   idax_core.service_principal_create_grant (with the tenant context set), as Core's runbooks require.
-# - The secret is generated on this host into SECRET_FILE (mode 600) when that file does not exist, and only its
+# - The secret is generated on this host into SECRET_FILE when that file does not exist, and only its
 #   BCrypt hash (pgcrypto, the same $2a$ format Core's BCryptPasswordEncoder checks) reaches the database. The secret
 #   travels to psql on stdin, never on a command line, and is never printed. A credential is added only when no active
-#   one already matches the secret, so re-running changes nothing.
+#   one already matches the secret, so re-running changes nothing. The file is SECRET_MODE (600 by default); a
+#   Compose file secret read by a container's non-root user needs 644, inside a directory only its owner can enter
+#   (mode 700, as the script creates it).
 # - The grant gets exactly PERMISSIONS for that one tenant and audience (re-running with other permissions replaces
 #   them). Revoke with idax_core.service_principal_revoke_grant / _revoke_credential.
 #
 # Example (FreeFolk Market member notices, docs/MEMBER_NOTICES.md):
 #   PG=stir-prod-postgres-1 CLIENT_ID=ffm-member-notices TENANT_ID=<tenant> AUDIENCE=idax-shell \
-#   PERMISSIONS=shell.member-notices.send SECRET_FILE=/opt/freefolk/secrets/ffm_shell_client_secret \
+#   PERMISSIONS=shell.member-notices.send SECRET_FILE=<ffm>/deploy/.local/secrets/ffm_shell_notices_secret SECRET_MODE=644 \
 #   sh scripts/service_client.sh
 set -eu
 
@@ -35,11 +37,13 @@ echo "$ACTOR" | grep -Eq "^[^'\\\\]{1,200}$" || fail "ACTOR must be 1-200 charac
 
 if [ ! -s "$SECRET_FILE" ]; then
   umask 077
-  mkdir -p "$(dirname "$SECRET_FILE")"
+  [ -d "$(dirname "$SECRET_FILE")" ] || { mkdir -p "$(dirname "$SECRET_FILE")"; chmod 700 "$(dirname "$SECRET_FILE")"; }
   head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$SECRET_FILE"
   echo "service_client: generated a new secret in $SECRET_FILE"
 fi
-chmod 600 "$SECRET_FILE"
+SECRET_MODE=${SECRET_MODE:-600}
+echo "$SECRET_MODE" | grep -Eq '^6[04][04]$' || fail "SECRET_MODE must be 600, 640 or 644"
+chmod "$SECRET_MODE" "$SECRET_FILE"
 SECRET=$(cat "$SECRET_FILE")
 echo "$SECRET" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || fail "the secret in $SECRET_FILE is not 32-200 URL-safe characters"
 PERMISSION_ARRAY=$(echo "$PERMISSIONS" | sed "s/,/','/g")
